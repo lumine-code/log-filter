@@ -25,6 +25,79 @@ describe("Log Filter compressed source operations", () => {
     expect(filter.getHiddenCount()).toBe(0);
   });
 
+  it("reuses the combined intervals for counts, reads and unchanged folds", async () => {
+    editor.setText("keep\nhide\nkeep\nhide");
+    await filter.filterText("keep");
+    let hiddenLevels = [[0, 0]];
+    spyOn(editor, "analyzeSyntax").and.callFake((_path, _name, _args, { onChunk }) => {
+      onChunk(hiddenLevels);
+      return Promise.resolve({ count: hiddenLevels[0][1] + 1 });
+    });
+    const union = spyOn(require("../lib/row-ranges").prototype, "union").and.callThrough();
+    await filter.filterLevels(["first"]);
+    expect(union).toHaveBeenCalledTimes(1);
+    const ranges = filter.getHiddenRowRanges();
+    expect(ranges).toEqual([
+      [0, 1],
+      [3, 3],
+    ]);
+    ranges[0][1] = 100;
+    expect(filter.getHiddenRows()).toEqual([0, 1, 3]);
+    expect(filter.getHiddenCount()).toBe(3);
+    expect(union).toHaveBeenCalledTimes(1);
+
+    const fold = spyOn(editor, "foldBufferRange").and.callThrough();
+    hiddenLevels = [[0, 1]];
+    await filter.filterLevels(["first and second"]);
+    expect(filter.getHiddenRowRanges()).toEqual([
+      [0, 1],
+      [3, 3],
+    ]);
+    expect(union).toHaveBeenCalledTimes(2);
+    expect(fold).not.toHaveBeenCalled();
+  });
+
+  it("preserves manual folds through filtering, an edit, clearing and disposal", async () => {
+    editor.setText("first\nsecond\nkeep\nhide\nkeep");
+    const manual = editor.foldBufferRange([
+      [0, 5],
+      [1, 6],
+    ]);
+    const layer = editor.displayLayer.foldsMarkerLayer;
+    const manualMarker = layer.getMarker(manual);
+    await filter.filterText("keep");
+    expect(layer.getMarkerCount()).toBe(3);
+    expect(layer.getMarker(manual)).toBe(manualMarker);
+
+    editor.getBuffer().append(" updated");
+    expect(layer.getMarkerCount()).toBe(1);
+    expect(layer.getMarker(manual)).toBe(manualMarker);
+    expect(editor.getBuffer().undo()).toBeTrue();
+    expect(layer.getMarkerCount()).toBe(1);
+    expect(layer.getMarker(manual)).toBe(manualMarker);
+
+    await filter.filterText("keep");
+    filter.filterText("");
+    expect(layer.getMarkerCount()).toBe(1);
+    await filter.filterText("keep");
+    filter.destroy();
+    expect(layer.getMarkerCount()).toBe(1);
+    expect(layer.getMarker(manual)).toBe(manualMarker);
+  });
+
+  it("only publishes an idle edit when the displayed line count changes", () => {
+    editor.setText("line");
+    const state = jasmine.createSpy("filter state");
+    filter.onDidChangeState(state);
+    const unfold = spyOn(editor, "unfoldAll").and.callThrough();
+    editor.getBuffer().append(" extended");
+    expect(state).not.toHaveBeenCalled();
+
+    editor.getBuffer().append("\nnext");
+    expect(state).toHaveBeenCalledOnceWith({ lines: 2, hidden: 0, working: false, status: null });
+    expect(unfold).not.toHaveBeenCalled();
+  });
+
   it("skips the remainder of a giant row after its first literal match", async () => {
     const source = TextBuffer.createTextSnapshot("word".repeat(1024 * 1024));
     let reads = 0;
@@ -145,6 +218,39 @@ describe("Log Filter compressed source operations", () => {
       expect(filter.work.size).toBe(0);
       expect(errors).not.toHaveBeenCalled();
     });
+  });
+
+  it("ignores packets from severity requests that were replaced, edited or completed", async () => {
+    editor.setText("first\nsecond\nthird");
+    const requests = [];
+    spyOn(editor, "analyzeSyntax").and.callFake((_path, _name, _args, options) => {
+      const { promise, resolve } = Promise.withResolvers();
+      requests.push({ ...options, resolve });
+      return promise;
+    });
+    const changed = jasmine.createSpy("filter state");
+    filter.onDidChangeState(changed);
+    const first = filter.filterLevels(["first"]);
+    const second = filter.filterLevels(["second"]);
+    expect(requests[0].signal.aborted).toBeTrue();
+    expect(changed).toHaveBeenCalledTimes(1);
+
+    editor.getBuffer().append(" updated");
+    expect(requests[1].signal.aborted).toBeTrue();
+    const third = filter.filterLevels(["third"]);
+    requests[2].onChunk([[2, 2]]);
+    requests[2].resolve({ count: 1 });
+    queueMicrotask(() => requests[2].onChunk([[3, 3]]));
+    await third;
+
+    requests[0].onChunk([[0, 0]]);
+    requests[1].onChunk([[1, 1]]);
+    requests[2].onChunk([[3, 3]]);
+    requests[0].resolve({ count: 1 });
+    requests[1].resolve({ count: 1 });
+    await Promise.all([first, second]);
+    expect(filter.getHiddenRowRanges()).toEqual([[2, 2]]);
+    expect(filter.work.size).toBe(0);
   });
 
   it("cleans worker startup resources when the platform rejects construction", async () => {
