@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Log Filter short timestamp ranges", () => {
   // Processing fixtures use a real grammar; None deliberately disables this package.
   beforeEach(async () => {
@@ -5,11 +7,11 @@ describe("Log Filter short timestamp ranges", () => {
   });
 
   let main, editor;
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     for (const method of ["openPath", "openExternal", "openApplication", "showItemInFolder"])
-      spyOn(lumine.shell, method).and.resolveTo();
-    spyOn(lumine.application, "openWindow").and.resolveTo();
-    jasmine.attachToDOM(lumine.views.getView(lumine.workspace));
+      t.mock.method(lumine.shell, method, async () => {});
+    t.mock.method(lumine.application, "openWindow", async () => {});
+    globalThis.attachToDOM(lumine.views.getView(lumine.workspace));
     await lumine.packages.activatePackage("language-log");
     main = (await lumine.packages.activatePackage("log-filter")).mainModule;
     editor = await lumine.workspace.open("owned-short.log");
@@ -25,9 +27,9 @@ describe("Log Filter short timestamp ranges", () => {
       await editor.getBuffer().getLanguageMode().atTransactionEnd();
       main.showPanel(editor);
       await main.view.updateTimestamps();
-      expect(main.view.timestamps.style.display).toBe("");
-      expect(main.view.timestampStart.textContent).toBe("01-01-2026 10:00:00");
-      expect(main.view.timestampEnd.textContent).toBe("01-01-2026 10:00:00");
+      assert.equal(main.view.timestamps.style.display, "");
+      assert.equal(main.view.timestampStart.textContent, "01-01-2026 10:00:00");
+      assert.equal(main.view.timestampEnd.textContent, "01-01-2026 10:00:00");
     });
   }
   it("keeps an explicit local year 2001 in the displayed range", async () => {
@@ -36,7 +38,7 @@ describe("Log Filter short timestamp ranges", () => {
     await editor.getBuffer().getLanguageMode().atTransactionEnd();
     main.showPanel(editor);
     await main.view.updateTimestamps();
-    expect(main.view.timestampStart.textContent).toBe("04-03-2001 05:06:07");
-    expect(main.view.timestampEnd.textContent).toBe("04-03-2001 05:06:08");
+    assert.equal(main.view.timestampStart.textContent, "04-03-2001 05:06:07");
+    assert.equal(main.view.timestampEnd.textContent, "04-03-2001 05:06:08");
   });
 });

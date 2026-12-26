@@ -1,6 +1,8 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const { Emitter } = require("lumine");
 
-const { formatTimestamp } = require("../lib/util");
+const { formatTimestamp } = require("../../lib/util");
 
 const LINES = [
   "2026-01-01 10:00:00 INFO server started",
@@ -18,7 +20,7 @@ describe("log-filter", () => {
 
   beforeEach(async () => {
     workspaceElement = lumine.views.getView(lumine.workspace);
-    jasmine.attachToDOM(workspaceElement);
+    globalThis.attachToDOM(workspaceElement);
     await lumine.packages.activatePackage("language-log");
 
     const pack = await lumine.packages.activatePackage("log-filter");
@@ -26,7 +28,7 @@ describe("log-filter", () => {
     // Reacquire helpers from the active package generation. The test runner
     // unloads package modules between specs, so a top-level require would spy
     // on a discarded Filter constructor rather than the one FilterView uses.
-    Filter = require("../lib/filter");
+    Filter = require("../../lib/filter");
 
     editor = await lumine.workspace.open("sample.log");
     editor.setText(LINES.join("\n"));
@@ -45,72 +47,72 @@ describe("log-filter", () => {
 
     it("hides the lines a query does not match", () => {
       filter.filterText("ERROR");
-      expect(filter.getHiddenRows()).toEqual([0, 1, 3]);
+      assert.deepEqual(filter.getHiddenRows(), [0, 1, 3]);
     });
 
     it("matches the query literally unless regex mode is enabled", async () => {
       filter.filterText("10:00:0.");
-      expect(filter.getHiddenRows()).toEqual([0, 1, 2, 3, 4]);
+      assert.deepEqual(filter.getHiddenRows(), [0, 1, 2, 3, 4]);
 
       filter.setRegexEnabled(true);
       await filter.filterText("10:00:0.");
-      expect(filter.getHiddenRows()).toEqual([]);
+      assert.deepEqual(filter.getHiddenRows(), []);
     });
 
     it("ignores case until case sensitivity is enabled", () => {
       filter.filterText("error");
-      expect(filter.getHiddenRows()).toEqual([0, 1, 3]);
+      assert.deepEqual(filter.getHiddenRows(), [0, 1, 3]);
 
       filter.setCaseInsensitive(false);
       filter.filterText("error");
-      expect(filter.getHiddenRows()).toEqual([0, 1, 2, 3, 4]);
+      assert.deepEqual(filter.getHiddenRows(), [0, 1, 2, 3, 4]);
     });
 
-    it("warns instead of throwing on an invalid regex", () => {
-      spyOn(lumine.notifications, "addWarning");
+    it("warns instead of throwing on an invalid regex", (t) => {
+      t.mock.method(lumine.notifications, "addWarning", () => {});
       filter.setRegexEnabled(true);
       filter.filterText("([unclosed");
 
-      expect(lumine.notifications.addWarning).toHaveBeenCalled();
-      expect(filter.getHiddenRows()).toEqual([]);
+      assert.ok(lumine.notifications.addWarning.mock.callCount() > 0);
+      assert.deepEqual(filter.getHiddenRows(), []);
     });
 
     it("keeps the configured number of lines around each match visible", () => {
       lumine.config.set("log-filter.adjacentLines", 1);
       filter.filterText("ERROR");
       // Rows 1 and 3 neighbour a match, row 0 does not.
-      expect(filter.getHiddenRows()).toEqual([0]);
+      assert.deepEqual(filter.getHiddenRows(), [0]);
 
       lumine.config.set("log-filter.adjacentLines", 2);
       filter.filterText("ERROR");
-      expect(filter.getHiddenRows()).toEqual([]);
+      assert.deepEqual(filter.getHiddenRows(), []);
     });
 
     it("hides the lines carrying a filtered severity scope", async () => {
       await filter.filterLevels(["keyword.other.log.log-error"]);
-      expect(filter.getHiddenRows()).toEqual([2, 4]);
+      assert.deepEqual(filter.getHiddenRows(), [2, 4]);
 
       await filter.filterLevels(["keyword.other.log.log-info", "keyword.other.log.log-warning"]);
-      expect(filter.getHiddenRows()).toEqual([0, 1, 3]);
+      assert.deepEqual(filter.getHiddenRows(), [0, 1, 3]);
     });
 
     it("merges the rows hidden by the query and by the severities", async () => {
       filter.filterText("ERROR");
       await filter.filterLevels(["keyword.other.log.log-error"]);
-      expect(filter.getHiddenRows()).toEqual([0, 1, 2, 3, 4]);
-      expect(filter.getHiddenCount()).toBe(5);
+      assert.deepEqual(filter.getHiddenRows(), [0, 1, 2, 3, 4]);
+      assert.equal(filter.getHiddenCount(), 5);
     });
 
     it("folds the hidden rows away and restores them when the query is cleared", () => {
       lumine.config.set("log-filter.foldPosition", "end-of-line");
-      expect(editor.getScreenLineCount()).toBe(5);
+      assert.equal(editor.getScreenLineCount(), 5);
 
       filter.filterText("ERROR");
       // Rows 0-1 collapse into one screen row, row 3 folds into row 2.
-      expect(editor.getScreenLineCount()).toBe(3);
+      assert.equal(editor.getScreenLineCount(), 3);
 
       filter.filterText("");
-      expect(editor.getScreenLineCount()).toBe(5);
+      assert.equal(editor.getScreenLineCount(), 5);
     });
 
     it("anchors the fold between the lines by default", () => {
@@ -118,8 +120,8 @@ describe("log-filter", () => {
 
       // Row 3 now folds onto itself instead of onto row 2, so it keeps its own
       // screen row and only its text is collapsed.
-      expect(editor.getScreenLineCount()).toBe(4);
-      expect(editor.lineTextForScreenRow(1)).toBe(LINES[2]);
+      assert.equal(editor.getScreenLineCount(), 4);
+      assert.equal(editor.lineTextForScreenRow(1), LINES[2]);
     });
   });
 
@@ -132,17 +134,17 @@ describe("log-filter", () => {
       const view = mainModule.view;
       view.filterBuffer.setText("ERROR");
       await view.saveState();
-      expect(mainModule.workspaceState.get("filters")[editor.getPath()].filterText).toBe("ERROR");
+      assert.equal(mainModule.workspaceState.get("filters")[editor.getPath()].filterText, "ERROR");
 
       await mainModule.workspaceState.update("filters", {
         [editor.getPath()]: { filterText: "WARNING", caseInsensitive: true },
       });
-      expect(mainModule.view).toBe(view);
-      expect(view.filterBuffer.getText()).toBe("WARNING");
-      expect(view.filter.getHiddenRows()).toEqual([0, 2, 3, 4]);
+      assert.equal(mainModule.view, view);
+      assert.equal(view.filterBuffer.getText(), "WARNING");
+      assert.deepEqual(view.filter.getHiddenRows(), [0, 2, 3, 4]);
     });
 
-    it("keeps an in-progress query and its selection when another file's filter changes", async () => {
+    it("keeps an in-progress query and its selection when another file's filter changes", async (t) => {
       const view = mainModule.view;
       view.filterBuffer.setText("ERROR");
       await view.saveState();
@@ -151,28 +153,28 @@ describe("log-filter", () => {
         [0, 1],
         [0, 3],
       ]);
-      const restore = spyOn(view, "restoreState").and.callThrough();
-      const refold = spyOn(view.filter, "refold").and.callThrough();
+      const restore = t.mock.method(view, "restoreState");
+      const refold = t.mock.method(view.filter, "refold");
 
       await mainModule.workspaceState.mutate("filters", (filters) => ({
         ...filters,
         "another.log": { filterText: "INFO" },
       }));
 
-      expect(view.filterBuffer.getText()).toBe("disk");
-      expect(view.filterEditor.getSelectedText()).toBe("is");
-      expect(restore).not.toHaveBeenCalled();
-      expect(refold).not.toHaveBeenCalled();
+      assert.equal(view.filterBuffer.getText(), "disk");
+      assert.equal(view.filterEditor.getSelectedText(), "is");
+      assert.equal(restore.mock.callCount(), 0);
+      assert.equal(refold.mock.callCount(), 0);
     });
 
-    it("applies a later committed filter after a local write finishes", async () => {
+    it("applies a later committed filter after a local write finishes", async (t) => {
       const view = mainModule.view;
       const store = mainModule.workspaceState;
       const mutate = store.mutate.bind(store);
       let release;
       let didCommit;
       const committed = new Promise((resolve) => (didCommit = resolve));
-      spyOn(store, "mutate").and.callFake((...args) =>
+      t.mock.method(store, "mutate", (...args) =>
         mutate(...args).then(
           (value) =>
             new Promise((resolve) => {
@@ -190,15 +192,15 @@ describe("log-filter", () => {
       release();
       await saving;
 
-      expect(view.filterBuffer.getText()).toBe("WARNING");
-      expect(view.filter.getHiddenRows()).toEqual([0, 2, 3, 4]);
+      assert.equal(view.filterBuffer.getText(), "WARNING");
+      assert.deepEqual(view.filter.getHiddenRows(), [0, 2, 3, 4]);
     });
 
-    it("restores the incoming project's filters while an outgoing write is still pending", async () => {
+    it("restores the incoming project's filters while an outgoing write is still pending", async (t) => {
       const view = mainModule.view;
       const store = mainModule.workspaceState;
       const originalPaths = lumine.project.getPaths();
-      lumine.project.setPaths([__dirname]);
+      lumine.project.setPaths([require("node:path").resolve(__dirname, "../../spec")]);
       await store.update("filters", {
         [editor.getPath()]: { filterText: "WARNING", caseInsensitive: true },
       });
@@ -207,7 +209,7 @@ describe("log-filter", () => {
       let release;
       let didCommit;
       const committed = new Promise((resolve) => (didCommit = resolve));
-      spyOn(store, "mutate").and.callFake((...args) =>
+      t.mock.method(store, "mutate", (...args) =>
         mutate(...args).then(
           (value) =>
             new Promise((resolve) => {
@@ -220,14 +222,14 @@ describe("log-filter", () => {
       const saving = view.saveState();
       await committed;
       try {
-        lumine.project.setPaths([__dirname]);
-        expect(view.filterBuffer.getText()).toBe("WARNING");
-        expect(view.filter.getHiddenRows()).toEqual([0, 2, 3, 4]);
+        lumine.project.setPaths([require("node:path").resolve(__dirname, "../../spec")]);
+        assert.equal(view.filterBuffer.getText(), "WARNING");
+        assert.deepEqual(view.filter.getHiddenRows(), [0, 2, 3, 4]);
         view.filterBuffer.setText("incoming draft");
         release();
         await saving;
-        expect(view.filterBuffer.getText()).toBe("incoming draft");
-        expect(store.get("filters")[editor.getPath()].filterText).toBe("WARNING");
+        assert.equal(view.filterBuffer.getText(), "incoming draft");
+        assert.equal(store.get("filters")[editor.getPath()].filterText, "WARNING");
       } finally {
         release();
         await saving;
@@ -242,47 +244,47 @@ describe("log-filter", () => {
 
       await lumine.commands.dispatch(view.filterEditorElement, "core:close");
 
-      expect(closingEditor.isDestroyed()).toBe(true);
-      expect(getPanel()).toBeTruthy();
-      expect(mainModule.view.textEditor).toBe(editor);
-      expect(editor.isDestroyed()).toBe(false);
+      assert.equal(closingEditor.isDestroyed(), true);
+      assert.ok(getPanel());
+      assert.equal(mainModule.view.textEditor, editor);
+      assert.equal(editor.isDestroyed(), false);
     });
 
-    it("tolerates package teardown while the grammar changes", () => {
-      spyOn(lumine.config, "get").and.returnValue(undefined);
+    it("tolerates package teardown while the grammar changes", (t) => {
+      t.mock.method(lumine.config, "get", () => undefined);
 
-      expect(() => mainModule.isLogEditor(editor)).not.toThrow();
-      expect(mainModule.isLogEditor(editor)).toBe(false);
+      assert.doesNotThrow(() => mainModule.isLogEditor(editor));
+      assert.equal(mainModule.isLogEditor(editor), false);
     });
 
     it("opens for a log grammar and closes again on toggle", () => {
-      expect(getPanel()).toBeTruthy();
+      assert.ok(getPanel());
 
       lumine.commands.dispatch(workspaceElement, "log-filter:toggle");
-      expect(getPanel()).toBeFalsy();
+      assert.ok(!getPanel());
 
       lumine.commands.dispatch(workspaceElement, "log-filter:toggle");
-      expect(getPanel()).toBeTruthy();
+      assert.ok(getPanel());
     });
 
     it("does not open on its own for other grammars", async () => {
       const plain = await lumine.workspace.open("notes.txt");
-      expect(plain.getGrammar().scopeName).not.toBe("source.log");
-      expect(getPanel()).toBeFalsy();
+      assert.notEqual(plain.getGrammar().scopeName, "source.log");
+      assert.ok(!getPanel());
 
       // ...but the command still opens it, without the severity buttons.
       lumine.commands.dispatch(workspaceElement, "log-filter:toggle");
-      expect(getPanel()).toBeTruthy();
-      expect(mainModule.view.levelButtonGroup.style.display).toBe("none");
+      assert.ok(getPanel());
+      assert.equal(mainModule.view.levelButtonGroup.style.display, "none");
     });
 
     it("stays closed when the automatic panel is disabled", async () => {
       lumine.config.set("log-filter.autoShow", false);
-      expect(getPanel()).toBeFalsy();
+      assert.ok(!getPanel());
 
       const other = await lumine.workspace.open("other.log");
       other.setText(LINES.join("\n"));
-      expect(getPanel()).toBeFalsy();
+      assert.ok(!getPanel());
     });
 
     it("filters the editor when the query is confirmed", () => {
@@ -290,139 +292,143 @@ describe("log-filter", () => {
       view.filterBuffer.setText("ERROR");
       lumine.commands.dispatch(view.filterEditorElement, "core:confirm");
 
-      expect(editor.getScreenLineCount()).toBe(4);
-      expect(view.descriptionLabel.textContent).toBe("Showing 2 of 5 log lines");
+      assert.equal(editor.getScreenLineCount(), 4);
+      assert.equal(view.descriptionLabel.textContent, "Showing 2 of 5 log lines");
     });
 
-    it("filters the editor when a severity button is clicked", async () => {
+    it("filters the editor when a severity button is clicked", async (t) => {
       const view = mainModule.view;
-      const toggle = spyOn(view, "toggleLevel").and.callThrough();
+      const toggle = t.mock.method(view, "toggleLevel");
       view.levelButtons.get("error").click();
-      await toggle.calls.mostRecent().returnValue;
+      await toggle.mock.calls.at(-1).result;
 
-      expect(view.filter.getHiddenRows()).toEqual([2, 4]);
-      expect(editor.getScreenLineCount()).toBe(5);
-      expect(view.levelButtons.get("error").classList.contains("selected")).toBe(true);
+      assert.deepEqual(view.filter.getHiddenRows(), [2, 4]);
+      assert.equal(editor.getScreenLineCount(), 5);
+      assert.equal(view.levelButtons.get("error").classList.contains("selected"), true);
     });
 
     it("restores every line when the panel is closed", () => {
       const view = mainModule.view;
       view.filterBuffer.setText("ERROR");
       lumine.commands.dispatch(view.filterEditorElement, "core:confirm");
-      expect(editor.getScreenLineCount()).toBe(4);
+      assert.equal(editor.getScreenLineCount(), 4);
 
       view.closeButton.click();
-      expect(getPanel()).toBeFalsy();
-      expect(editor.getScreenLineCount()).toBe(5);
+      assert.ok(!getPanel());
+      assert.equal(editor.getScreenLineCount(), 5);
     });
 
-    it("reapplies the filter of an editor it is reopened on", () => {
+    it("reapplies the filter of an editor it is reopened on", async () => {
       const view = mainModule.view;
       view.filterBuffer.setText("ERROR");
       lumine.commands.dispatch(view.filterEditorElement, "core:confirm");
       // The state is stored when the filter input settles.
-      advanceClock(1000);
+      await conditionPromise(
+        () => view.store.get(editor)?.filterText === "ERROR",
+        "filter state to be saved",
+      );
 
       lumine.commands.dispatch(workspaceElement, "log-filter:toggle");
-      expect(editor.getScreenLineCount()).toBe(5);
+      assert.equal(editor.getScreenLineCount(), 5);
 
       lumine.commands.dispatch(workspaceElement, "log-filter:toggle");
-      expect(mainModule.view.filterBuffer.getText()).toBe("ERROR");
-      expect(editor.getScreenLineCount()).toBe(4);
+      assert.equal(mainModule.view.filterBuffer.getText(), "ERROR");
+      assert.equal(editor.getScreenLineCount(), 4);
     });
 
     it("closes when the editor it filters is destroyed", () => {
       editor.destroy();
-      expect(getPanel()).toBeFalsy();
-      expect(mainModule.view).toBeNull();
+      assert.ok(!getPanel());
+      assert.equal(mainModule.view, null);
     });
   });
 
   describe("timestamps", () => {
-    it("shows timestamps after querying an editor that has already tokenized", async () => {
+    it("shows timestamps after querying an editor that has already tokenized", async (t) => {
       mainModule.closePanel();
-      const onDidTokenize = spyOn(editor, "onDidTokenize").and.callThrough();
+      const onDidTokenize = t.mock.method(editor, "onDidTokenize");
 
       mainModule.showPanel(editor);
       const view = mainModule.view;
       await view.updateTimestamps();
 
-      expect(view.timestamps.style.display).toBe("");
-      expect(view.timestampStart.textContent).toBe("01-01-2026 10:00:00");
-      expect(view.timestampEnd.textContent).toBe("01-01-2026 10:00:04");
-      expect(onDidTokenize).toHaveBeenCalled();
+      assert.equal(view.timestamps.style.display, "");
+      assert.equal(view.timestampStart.textContent, "01-01-2026 10:00:00");
+      assert.equal(view.timestampEnd.textContent, "01-01-2026 10:00:04");
+      assert.ok(onDidTokenize.mock.callCount() > 0);
     });
 
-    it("shows timestamps when a cold editor finishes tokenizing", async () => {
+    it("shows timestamps when a cold editor finishes tokenizing", async (t) => {
       mainModule.closePanel();
       let timestampsReady = false;
-      spyOn(Filter.prototype, "getTimestamps").and.callFake(() =>
+      t.mock.method(Filter.prototype, "getTimestamps", () =>
         timestampsReady
           ? { start: new Date(2026, 0, 1, 10, 0, 0), end: new Date(2026, 0, 1, 10, 0, 4) }
           : undefined,
       );
       const tokenization = new Emitter();
-      spyOn(editor, "onDidTokenize").and.callFake((callback) =>
+      t.mock.method(editor, "onDidTokenize", (callback) =>
         tokenization.on("did-tokenize", callback),
       );
 
       mainModule.showPanel(editor);
 
       const view = mainModule.view;
-      expect(view.timestamps.style.display).toBe("none");
+      assert.equal(view.timestamps.style.display, "none");
 
       timestampsReady = true;
       tokenization.emit("did-tokenize");
 
-      expect(view.timestamps.style.display).toBe("");
-      expect(view.timestampStart.textContent).toBe("01-01-2026 10:00:00");
-      expect(view.timestampEnd.textContent).toBe("01-01-2026 10:00:04");
+      assert.equal(view.timestamps.style.display, "");
+      assert.equal(view.timestampStart.textContent, "01-01-2026 10:00:00");
+      assert.equal(view.timestampEnd.textContent, "01-01-2026 10:00:04");
       tokenization.dispose();
     });
 
-    it("does not update timestamps after teardown during tokenization", () => {
+    it("does not update timestamps after teardown during tokenization", (t) => {
       mainModule.closePanel();
       let timestampsReady = false;
-      spyOn(Filter.prototype, "getTimestamps").and.callFake(() =>
+      t.mock.method(Filter.prototype, "getTimestamps", () =>
         timestampsReady
           ? { start: new Date(2026, 0, 1, 10, 0, 0), end: new Date(2026, 0, 1, 10, 0, 4) }
           : undefined,
       );
       const tokenization = new Emitter();
-      spyOn(editor, "onDidTokenize").and.callFake((callback) =>
+      t.mock.method(editor, "onDidTokenize", (callback) =>
         tokenization.on("did-tokenize", callback),
       );
 
       mainModule.showPanel(editor);
 
       const view = mainModule.view;
-      const updateTimestamps = spyOn(view, "updateTimestamps").and.callThrough();
+      const updateTimestamps = t.mock.method(view, "updateTimestamps");
       mainModule.closePanel();
       timestampsReady = true;
       tokenization.emit("did-tokenize");
 
-      expect(mainModule.view).toBeNull();
-      expect(updateTimestamps).not.toHaveBeenCalled();
-      expect(view.timestamps.style.display).toBe("none");
+      assert.equal(mainModule.view, null);
+      assert.equal(updateTimestamps.mock.callCount(), 0);
+      assert.equal(view.timestamps.style.display, "none");
       tokenization.dispose();
     });
 
     it("formats timestamps as DD-MM-YYYY HH:mm:ss", () => {
-      expect(formatTimestamp(new Date(2026, 0, 2, 3, 4, 5))).toBe("02-01-2026 03:04:05");
+      assert.equal(formatTimestamp(new Date(2026, 0, 2, 3, 4, 5)), "02-01-2026 03:04:05");
     });
 
     it("parses ISO-like timestamps", () => {
       const filter = new Filter(editor);
       const time = filter.parseTimestamp("2026-03-04 05:06:07");
 
-      expect(time instanceof Date).toBe(true);
-      expect(time.getFullYear()).toBe(2026);
-      expect(time.getMonth()).toBe(2);
-      expect(time.getDate()).toBe(4);
-      expect(time.getHours()).toBe(5);
-      expect(time.getMinutes()).toBe(6);
-      expect(time.getSeconds()).toBe(7);
-      expect(filter.parseTimestamp("2026-03-04T05:06:07.123").getTime()).toBe(
+      assert.equal(time instanceof Date, true);
+      assert.equal(time.getFullYear(), 2026);
+      assert.equal(time.getMonth(), 2);
+      assert.equal(time.getDate(), 4);
+      assert.equal(time.getHours(), 5);
+      assert.equal(time.getMinutes(), 6);
+      assert.equal(time.getSeconds(), 7);
+      assert.equal(
+        filter.parseTimestamp("2026-03-04T05:06:07.123").getTime(),
         new Date(2026, 2, 4, 5, 6, 7, 123).getTime(),
       );
       filter.destroy();
@@ -438,37 +444,44 @@ describe("log-filter", () => {
       afterEach(() => filter.destroy());
 
       it("preserves UTC and an explicit year", () => {
-        expect(filter.parseTimestamp("2001-10-08T12:34:56Z").getTime()).toBe(
+        assert.equal(
+          filter.parseTimestamp("2001-10-08T12:34:56Z").getTime(),
           Date.UTC(2001, 9, 8, 12, 34, 56),
         );
       });
 
       it("preserves a positive offset", () => {
-        expect(filter.parseTimestamp("2026-10-08T12:34:56+05:00").getTime()).toBe(
+        assert.equal(
+          filter.parseTimestamp("2026-10-08T12:34:56+05:00").getTime(),
           Date.UTC(2026, 9, 8, 7, 34, 56),
         );
       });
 
       it("preserves a negative offset with nonzero minutes", () => {
-        expect(filter.parseTimestamp("2026-10-08T12:34:56-03:30").getTime()).toBe(
+        assert.equal(
+          filter.parseTimestamp("2026-10-08T12:34:56-03:30").getTime(),
           Date.UTC(2026, 9, 8, 16, 4, 56),
         );
       });
 
       it("accepts compact numeric offsets", () => {
-        expect(filter.parseTimestamp("2026-10-08 12:34:56+0530").getTime()).toBe(
+        assert.equal(
+          filter.parseTimestamp("2026-10-08 12:34:56+0530").getTime(),
           Date.UTC(2026, 9, 8, 7, 4, 56),
         );
-        expect(filter.parseTimestamp("2026-10-08 12:34:56-0330").getTime()).toBe(
+        assert.equal(
+          filter.parseTimestamp("2026-10-08 12:34:56-0330").getTime(),
           Date.UTC(2026, 9, 8, 16, 4, 56),
         );
       });
 
       it("preserves milliseconds with bracket and decimal-comma normalization", () => {
-        expect(filter.parseTimestamp("[2026-10-08T12:34:56,789+05:00]").getTime()).toBe(
+        assert.equal(
+          filter.parseTimestamp("[2026-10-08T12:34:56,789+05:00]").getTime(),
           Date.UTC(2026, 9, 8, 7, 34, 56, 789),
         );
-        expect(filter.parseTimestamp("2026-10-08 12:34:56.123z").getTime()).toBe(
+        assert.equal(
+          filter.parseTimestamp("2026-10-08 12:34:56.123z").getTime(),
           Date.UTC(2026, 9, 8, 12, 34, 56, 123),
         );
       });
@@ -477,13 +490,14 @@ describe("log-filter", () => {
         await lumine.packages.activatePackage("language-text");
         editor.setGrammar(lumine.grammars.grammarForScopeName("text.plain"));
         editor.setText("2026-10-08T12:34:56.789-03:30 INFO server started");
-        expect((await filter.getRowTimestamp(0)).getTime()).toBe(
+        assert.equal(
+          (await filter.getRowTimestamp(0)).getTime(),
           Date.UTC(2026, 9, 8, 16, 4, 56, 789),
         );
       });
 
       it("rejects an invalid explicit offset instead of treating it as local time", () => {
-        expect(filter.parseTimestamp("2026-10-08T12:34:56+25:00")).toBe(false);
+        assert.equal(filter.parseTimestamp("2026-10-08T12:34:56+25:00"), false);
       });
     });
 
@@ -491,14 +505,14 @@ describe("log-filter", () => {
       const filter = new Filter(editor);
       const time = filter.parseTimestamp("Dec 25 13:00:00");
 
-      expect(time instanceof Date).toBe(true);
-      expect(time.getFullYear()).toBe(new Date().getFullYear());
+      assert.equal(time instanceof Date, true);
+      assert.equal(time.getFullYear(), new Date().getFullYear());
       filter.destroy();
     });
 
     it("rejects unparsable timestamps", () => {
       const filter = new Filter(editor);
-      expect(filter.parseTimestamp("not a timestamp")).toBe(false);
+      assert.equal(filter.parseTimestamp("not a timestamp"), false);
       filter.destroy();
     });
   });

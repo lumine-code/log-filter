@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Log Filter window ownership", () => {
   // Processing fixtures use a real grammar; None deliberately disables this package.
   beforeEach(async () => {
@@ -6,8 +8,7 @@ describe("Log Filter window ownership", () => {
 
   let main, first, second, extra;
   beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     main = (await lumine.packages.activatePackage("log-filter")).mainModule;
     first = await lumine.workspace.open();
     extra = await lumine.workspace.openEditorWindow({ show: false });
@@ -25,13 +26,13 @@ describe("Log Filter window ownership", () => {
     const mainPanel = main.panel;
     await lumine.commands.dispatch(second.element, "log-filter:toggle");
     const record = main.records.get(extra);
-    expect(record.view.textEditor).toBe(second);
-    expect(record.view.getElement().ownerDocument).toBe(extra.getDocument());
-    expect(record.view.filterEditorElement.ownerDocument).toBe(extra.getDocument());
-    expect(main.panel).toBe(mainPanel);
-    expect(main.view.textEditor).toBe(first);
+    assert.equal(record.view.textEditor, second);
+    assert.equal(record.view.getElement().ownerDocument, extra.getDocument());
+    assert.equal(record.view.filterEditorElement.ownerDocument, extra.getDocument());
+    assert.equal(main.panel, mainPanel);
+    assert.equal(main.view.textEditor, first);
     await lumine.commands.dispatch(second.element, "log-filter:toggle");
-    expect(record.panel).toBeNull();
-    expect(main.panel).toBe(mainPanel);
+    assert.equal(record.panel, null);
+    assert.equal(main.panel, mainPanel);
   });
 });

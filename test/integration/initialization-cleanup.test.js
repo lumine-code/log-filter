@@ -1,3 +1,5 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("log-filter recovery bootstrap", () => {
   it("unloads after external initialization before activation", async () => {
     if (lumine.packages.isPackageLoaded("log-filter"))
@@ -5,10 +7,8 @@ describe("log-filter recovery bootstrap", () => {
     const pack = lumine.packages.loadPackage("log-filter");
     pack.requireMainModule();
     pack.initializeForExternalUse("workspace restoration");
-    expect(pack.mainInitialized).toBe(true);
-    expect(pack.mainActivated).toBe(false);
-    await expectAsync(
-      lumine.packages.unloadPackage("log-filter", { serialize: false }),
-    ).toBeResolved();
+    assert.equal(pack.mainInitialized, true);
+    assert.equal(pack.mainActivated, false);
+    await assert.doesNotReject(lumine.packages.unloadPackage("log-filter", { serialize: false }));
   });
 });

@@ -1,10 +1,12 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Log Filter write completion ownership", () => {
   // Processing fixtures use a real grammar; None deliberately disables this package.
   beforeEach(async () => {
     await lumine.packages.activatePackage("language-text");
   });
 
-  it("does not restore a retired write over a replacement activation's draft", async () => {
+  it("does not restore a retired write over a replacement activation's draft", async (t) => {
     lumine.config.set("log-filter.autoShow", true);
     await lumine.packages.activatePackage("language-log");
     let main = (await lumine.packages.activatePackage("log-filter")).mainModule;
@@ -16,7 +18,7 @@ describe("Log Filter write completion ownership", () => {
     let release;
     let didCommit;
     const committed = new Promise((resolve) => (didCommit = resolve));
-    spyOn(store, "mutate").and.callFake((...args) =>
+    t.mock.method(store, "mutate", (...args) =>
       mutate(...args).then(
         (value) =>
           new Promise((resolve) => {
@@ -32,14 +34,14 @@ describe("Log Filter write completion ownership", () => {
       await lumine.packages.deactivatePackage("log-filter");
       main = (await lumine.packages.activatePackage("log-filter")).mainModule;
       const replacement = main.view;
-      expect(replacement).not.toBe(view);
+      assert.notEqual(replacement, view);
       replacement.filterBuffer.setText("new activation draft");
-      const restore = spyOn(replacement, "restoreState").and.callThrough();
+      const restore = t.mock.method(replacement, "restoreState");
       release();
       await saving;
 
-      expect(replacement.filterBuffer.getText()).toBe("new activation draft");
-      expect(restore).not.toHaveBeenCalled();
+      assert.equal(replacement.filterBuffer.getText(), "new activation draft");
+      assert.equal(restore.mock.callCount(), 0);
     } finally {
       release();
       await saving;
