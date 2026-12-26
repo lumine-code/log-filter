@@ -358,7 +358,7 @@ describe("log-filter", () => {
       assert.ok(onDidTokenize.mock.callCount() > 0);
     });
 
-    it("shows timestamps when a cold editor finishes tokenizing", async (t) => {
+    it("shows timestamps when a cold editor finishes tokenizing", (t) => {
       mainModule.closePanel();
       let timestampsReady = false;
       t.mock.method(Filter.prototype, "getTimestamps", () =>

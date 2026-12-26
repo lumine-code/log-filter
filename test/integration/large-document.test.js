@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const { TextBuffer } = require("lumine");
 
 describe("Log Filter compressed source operations", () => {
@@ -27,7 +26,7 @@ describe("Log Filter compressed source operations", () => {
       (error) => error instanceof Error && /materialization budget/.test(error.message),
     );
     filter.filterText("");
-    assert.ok(filter.getHiddenCount() === 0);
+    assert.equal(filter.getHiddenCount(), 0);
   });
 
   it("reuses the combined intervals for counts, reads and unchanged folds", async (t) => {
@@ -99,10 +98,9 @@ describe("Log Filter compressed source operations", () => {
     assert.equal(state.mock.callCount(), 0);
 
     editor.getBuffer().append("\nnext");
-    assert.deepEqual(
-      state.mock.calls.map((call) => call.arguments),
-      [[{ lines: 2, hidden: 0, working: false, status: null }]],
-    );
+    assert.deepEqual(globalThis.callArgs(state), [
+      [{ lines: 2, hidden: 0, working: false, status: null }],
+    ]);
     assert.equal(unfold.mock.callCount(), 0);
   });
 
@@ -171,19 +169,19 @@ describe("Log Filter compressed source operations", () => {
     filter.setRegexEnabled(true);
     assert.equal(await filter.filterText("x"), false);
     assert.ok(filter.status.includes("regular-expression input budget"));
-    assert.ok(filter.getHiddenCount() === 0);
+    assert.equal(filter.getHiddenCount(), 0);
     filter.setRegexEnabled(false);
     await filter.filterText("x");
     assert.equal(filter.status, null);
-    assert.ok(filter.getHiddenCount() === 0);
+    assert.equal(filter.getHiddenCount(), 0);
   });
 
   it("bounds excessive fold fragmentation without applying a partial filter", async () => {
     editor.setText("show\nhide\n".repeat(10001));
     assert.equal(await filter.filterText("show"), false);
     assert.ok(filter.status.includes("10000"));
-    assert.ok(filter.getHiddenCount() === 0);
-    assert.ok(editor.displayLayer.foldsMarkerLayer.getMarkerCount() === 0);
+    assert.equal(filter.getHiddenCount(), 0);
+    assert.equal(editor.displayLayer.foldsMarkerLayer.getMarkerCount(), 0);
   });
 
   it("terminates catastrophic regex work without blocking the UI or retaining stale rows", async () => {
@@ -195,10 +193,10 @@ describe("Log Filter compressed source operations", () => {
       assert.equal(await filter.filterText("^(a+)+$"), false);
       assert.equal(responsive, true);
       assert.ok(filter.status.includes("one-second"));
-      assert.ok(filter.getHiddenCount() === 0);
+      assert.equal(filter.getHiddenCount(), 0);
       await filter.filterText("!");
       assert.equal(filter.status, null);
-      assert.ok(filter.work.size === 0);
+      assert.equal(filter.work.size, 0);
     } finally {
       clearTimeout(timer);
     }
@@ -209,12 +207,12 @@ describe("Log Filter compressed source operations", () => {
     const older = filter.filterText("missing");
     const newer = filter.filterText("x");
     await Promise.all([older, newer]);
-    assert.ok(filter.getHiddenCount() === 0);
+    assert.equal(filter.getHiddenCount(), 0);
     const pending = filter.filterText("missing");
     editor.getBuffer().append("changed");
     await pending;
-    assert.ok(filter.getHiddenCount() === 0);
-    assert.ok(filter.work.size === 0);
+    assert.equal(filter.getHiddenCount(), 0);
+    assert.equal(filter.work.size, 0);
   });
 
   it("retires a regex worker before readiness without publishing late results", async () => {
@@ -231,7 +229,7 @@ describe("Log Filter compressed source operations", () => {
       await pending;
       await new Promise((resolve) => setTimeout(resolve, 30));
       assert.deepEqual(filter.getHiddenRows(), [0]);
-      assert.ok(filter.work.size === 0);
+      assert.equal(filter.work.size, 0);
       assert.deepEqual(errors, []);
     } finally {
       window.removeEventListener("error", track);
@@ -269,7 +267,7 @@ describe("Log Filter compressed source operations", () => {
     requests[1].resolve({ count: 1 });
     await Promise.all([first, second]);
     assert.deepEqual(filter.getHiddenRowRanges(), [[2, 2]]);
-    assert.ok(filter.work.size === 0);
+    assert.equal(filter.work.size, 0);
   });
 
   it("cleans worker startup resources when the platform rejects construction", async (t) => {
@@ -285,10 +283,8 @@ describe("Log Filter compressed source operations", () => {
       worker.request({ rows: ["x"] }),
       (error) => error instanceof Error && error.message === "worker unavailable",
     );
-    assert.ok(
-      remove.mock.calls.some((call) => isDeepStrictEqual(call.arguments, ["abort", worker.abort])),
-    );
-    assert.ok(revoke.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [worker.url])));
+    globalThis.assertCalledWith(remove, "abort", worker.abort);
+    globalThis.assertCalledWith(revoke, worker.url);
     assert.equal(worker.disposed, true);
   });
 
@@ -320,8 +316,6 @@ describe("Log Filter compressed source operations", () => {
     await view.saveState();
     assert.equal(view.filterBuffer.getText.mock.callCount(), 0);
     assert.equal(view.store.set.mock.callCount(), 0);
-    assert.ok(
-      view.filter.filterText.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [""])),
-    );
+    globalThis.assertCalledWith(view.filter.filterText, "");
   });
 });

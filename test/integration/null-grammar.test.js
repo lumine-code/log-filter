@@ -30,7 +30,7 @@ describe("log-filter with no grammar", () => {
     editor.setGrammar(lumine.grammars.nullGrammar);
     assert.equal(main.view, null);
     assert.equal(view.filter.destroyed, true);
-    assert.ok((view.filter.foldIds?.length ?? 0) === 0);
+    assert.equal(view.filter.foldIds?.length ?? 0, 0);
     main.showPanel(editor);
     assert.equal(main.view, null);
     editor.setGrammar(grammar);

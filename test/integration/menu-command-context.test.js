@@ -45,10 +45,7 @@ describe("log-filter menu commands in captured presentation contexts", () => {
 
     await lumine.commands.dispatch(button, "log-filter:toggle");
 
-    assert.deepEqual(
-      captured.mock.calls.map((call) => call.arguments),
-      [[second]],
-    );
+    assert.deepEqual(globalThis.callArgs(captured), [[second]]);
   });
 
   it("uses a captured notebook cell from a non-editor command target", async () => {
@@ -71,10 +68,7 @@ describe("log-filter menu commands in captured presentation contexts", () => {
 
     await lumine.commands.dispatch(button, "log-filter:toggle");
 
-    assert.deepEqual(
-      captured.mock.calls.map((call) => call.arguments),
-      [[second]],
-    );
+    assert.deepEqual(globalThis.callArgs(captured), [[second]]);
   });
 
   it("does not select a shared main editor when the invoking presentation has no document", async () => {
