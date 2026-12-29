@@ -287,6 +287,34 @@ describe("log-filter", () => {
       assert.ok(!getPanel());
     });
 
+    it("keeps the manual panel with its folded document across tab switches", async (t) => {
+      lumine.config.set("log-filter.autoShow", false);
+      await lumine.commands.dispatch(workspaceElement, "log-filter:toggle");
+      const view = mainModule.view;
+      view.filterBuffer.setText("ERROR");
+      await view.confirm();
+      assert.equal(editor.getScreenLineCount(), 4);
+      const other = await lumine.workspace.open("notes.txt");
+      assert.ok(!getPanel());
+      const timestamps = t.mock.method(view.filter, "getTimestamps", () => null);
+      view.updateTimestamps();
+      const hiddenQueries = timestamps.mock.callCount();
+      const pane = lumine.workspace.paneForItem(editor);
+      pane.activateItem(editor);
+      assert.ok(getPanel());
+      assert.equal(mainModule.view, view);
+      assert.equal(hiddenQueries, 0);
+      assert.equal(timestamps.mock.callCount(), 1);
+      assert.equal(view.filterBuffer.getText(), "ERROR");
+      assert.equal(editor.getScreenLineCount(), 4);
+      view.closeButton.click();
+      assert.equal(editor.getScreenLineCount(), 5);
+      pane.activateItem(other);
+      pane.activateItem(editor);
+      assert.ok(!getPanel());
+      other.destroy();
+    });
+
     it("filters the editor when the query is confirmed", () => {
       const view = mainModule.view;
       view.filterBuffer.setText("ERROR");

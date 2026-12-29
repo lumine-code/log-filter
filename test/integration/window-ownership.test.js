@@ -35,4 +35,14 @@ describe("Log Filter window ownership", () => {
     assert.equal(record.panel, null);
     assert.equal(main.panel, mainPanel);
   });
+
+  it("returns focus to the filtered editor in the invoking window", async (t) => {
+    await lumine.commands.dispatch(second.element, "log-filter:toggle");
+    const view = main.records.get(extra).view;
+    const focusEditor = t.mock.method(second.element, "focus", () => {});
+    const focusWorkspace = t.mock.method(lumine.workspace.getElement(), "focus", () => {});
+    view.focusTextEditor();
+    assert.equal(focusEditor.mock.callCount(), 1);
+    assert.equal(focusWorkspace.mock.callCount(), 0);
+  });
 });
