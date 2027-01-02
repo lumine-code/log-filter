@@ -7,18 +7,15 @@
   padding: calc(var(--ui-spacing) / 2);
   overflow-x: auto;
 
-  svg.icon {
-    width: 20px;
-    height: 16px;
-    vertical-align: middle;
-    fill: currentColor;
-    pointer-events: none;
-  }
-
   .header {
     padding: calc(var(--ui-spacing) / 4) calc(var(--ui-spacing) / 2);
     min-width: var(--log-min-width);
     line-height: 1.75;
+
+    button > svg {
+      vertical-align: middle;
+      pointer-events: none;
+    }
 
     .description {
       display: inline-block;
@@ -52,11 +49,8 @@
         text-align: center;
       }
 
-      .btn.icon::before {
-        margin-right: 0;
-        width: auto;
-        line-height: inherit;
-        vertical-align: middle;
+      .btn > svg {
+        width: 20px;
       }
     }
   }
@@ -88,26 +82,14 @@
 
     .log-timestamps-line {
       border-bottom: 2px solid var(--log-item-color);
-      width: 100%;
-      margin-bottom: 9px;
-    }
-
-    .input-block-item {
-      flex: 1 1;
+      flex: 1;
     }
 
     .input-block-item--flex {
       padding: 0;
       flex: 100 1;
-    }
-
-    .icon {
+      align-items: center;
       color: var(--log-item-color);
-
-      &::before {
-        width: 10px;
-        margin-right: 0;
-      }
     }
   }
 
@@ -127,12 +109,6 @@
 
     &:focus-visible {
       outline: 1px solid var(--accent-indicator-color);
-    }
-
-    .icon::before {
-      margin-right: 0;
-      text-align: center;
-      vertical-align: middle;
     }
   }
 

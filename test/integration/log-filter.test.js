@@ -130,6 +130,39 @@ describe("log-filter", () => {
       lumine.config.set("log-filter.autoShow", true);
     });
 
+    it("renders labeled actions with the shared outline icons and no external symbols", () => {
+      const view = mainModule.view;
+      assert.equal(view.element.querySelectorAll("symbol, use").length, 0);
+      for (const [button, label, name] of [
+        [view.closeButton, "Close log filter", "clear"],
+        [view.tailButton, "Tail on file changes", "arrow-down"],
+        [view.regexButton, "Use Regex", "regex"],
+        [view.caseSensitiveButton, "Match Case", "match-case"],
+        [view.levelButtons.get("verbose"), "Hide Verbose entries", "eye"],
+        [view.levelButtons.get("info"), "Hide Info entries", "info"],
+        [view.levelButtons.get("debug"), "Hide Debug entries", "bug"],
+        [view.levelButtons.get("warning"), "Hide Warning entries", "warning"],
+        [view.levelButtons.get("error"), "Hide Error entries", "caution"],
+      ]) {
+        assert.equal(button.getAttribute("aria-label"), label);
+        const svg = button.querySelector("svg");
+        assert.equal(svg.getAttribute("aria-hidden"), "true");
+        assert.equal(svg.querySelector("path").getAttribute("d"), lumine.icons.getSvgData(name).d);
+        const style = getComputedStyle(svg);
+        assert.equal(style.fill, "none");
+        assert.equal(style.stroke, getComputedStyle(button).color);
+        assert.equal(style.pointerEvents, "none");
+      }
+      const arrows = view.timestamps.querySelectorAll("svg > path");
+      assert.deepEqual(
+        Array.from(arrows, (path) => path.getAttribute("d")),
+        ["previous", "next"].map((name) => lumine.icons.getSvgData(name).d),
+      );
+      view.regexButton.click();
+      assert.equal(view.regexButton.getAttribute("aria-pressed"), "true");
+      assert.equal(view.caseSensitiveButton.getAttribute("aria-pressed"), "false");
+    });
+
     it("persists per-file filters and applies project storage updates to the existing view", async () => {
       const view = mainModule.view;
       view.filterBuffer.setText("ERROR");
@@ -333,6 +366,7 @@ describe("log-filter", () => {
       assert.deepEqual(view.filter.getHiddenRows(), [2, 4]);
       assert.equal(editor.getScreenLineCount(), 5);
       assert.equal(view.levelButtons.get("error").classList.contains("selected"), true);
+      assert.equal(view.levelButtons.get("error").getAttribute("aria-pressed"), "true");
     });
 
     it("restores every line when the panel is closed", () => {
