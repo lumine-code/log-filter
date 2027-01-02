@@ -135,19 +135,19 @@ describe("log-filter", () => {
       assert.equal(view.element.querySelectorAll("symbol, use").length, 0);
       for (const [button, label, name] of [
         [view.closeButton, "Close log filter", "clear"],
-        [view.tailButton, "Tail on file changes", "arrow-down"],
+        [view.tailButton, "Tail on file changes", "down"],
         [view.regexButton, "Use Regex", "regex"],
         [view.caseSensitiveButton, "Match Case", "match-case"],
-        [view.levelButtons.get("verbose"), "Hide Verbose entries", "eye"],
-        [view.levelButtons.get("info"), "Hide Info entries", "info"],
-        [view.levelButtons.get("debug"), "Hide Debug entries", "bug"],
+        [view.levelButtons.get("verbose"), "Hide Verbose entries", "visibility"],
+        [view.levelButtons.get("info"), "Hide Info entries", "information"],
+        [view.levelButtons.get("debug"), "Hide Debug entries", "debug"],
         [view.levelButtons.get("warning"), "Hide Warning entries", "warning"],
         [view.levelButtons.get("error"), "Hide Error entries", "caution"],
       ]) {
         assert.equal(button.getAttribute("aria-label"), label);
         const svg = button.querySelector("svg");
         assert.equal(svg.getAttribute("aria-hidden"), "true");
-        assert.equal(svg.querySelector("path").getAttribute("d"), lumine.icons.getSvgData(name).d);
+        assert.equal(svg.querySelector("path").getAttribute("d"), lumine.icons.getData(name).d);
         const style = getComputedStyle(svg);
         assert.equal(style.fill, "none");
         assert.equal(style.stroke, getComputedStyle(button).color);
@@ -156,7 +156,7 @@ describe("log-filter", () => {
       const arrows = view.timestamps.querySelectorAll("svg > path");
       assert.deepEqual(
         Array.from(arrows, (path) => path.getAttribute("d")),
-        ["previous", "next"].map((name) => lumine.icons.getSvgData(name).d),
+        ["previous", "next"].map((name) => lumine.icons.getData(name).d),
       );
       view.regexButton.click();
       assert.equal(view.regexButton.getAttribute("aria-pressed"), "true");
